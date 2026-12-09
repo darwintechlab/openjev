@@ -5,9 +5,12 @@ description: Use the opencode-openjev typed-decision tools (jev_choice, jev_noul
 
 # OpenJev typed decisions (default)
 
-opencode-openjev exposes five tools backed by Jev/System One. They return
-**calibrated probabilities**, not text, so branch on the numbers instead of
-re-parsing prose.
+opencode-openjev is a **decision engine**: harness permission checks and
+model routing are already wired to the calibrated decision model at the
+plugin level — you do not need to do anything for those. The `jev_*` tools
+are for the decisions *you* reach in conversation. They return calibrated
+probabilities, not text, so branch on the numbers instead of re-parsing
+prose.
 
 ## Default rule
 
@@ -20,8 +23,8 @@ For any **bounded** decision, call the matching `jev_*` tool **first**:
 | Ordered rubric (severity, risk, quality) | `jev_score` | `{score, probabilities, confidence, legend, gated}` |
 | Several of the above at once | `jev_ask` | `{answers:{id→…}, gated}` in one round-trip |
 
-Use it by default — not only when asked. Do **not** answer these with generated
-text or hand-parsed JSON.
+Use it by default — not only when asked. Do **not** answer these with
+generated text or hand-parsed JSON.
 
 ## How to call
 
@@ -43,10 +46,17 @@ Each answer includes `gated.action`:
 
 Thresholds: choice/noul 0.75, score 0.65.
 
+## Engine-handled vs agent-handled
+
+- **Already automatic (do not duplicate):** permission checks on shell/edit/read
+  are evaluated by the guard engine before tools run; model-tier routing is
+  decided per request when enabled. Don't call `jev_noul` to pre-check a command
+  you're about to run — just run it; the harness will gate it.
+- **Yours:** routing/triage/verdict/scoring decisions inside the conversation.
+
 ## Canonical uses
 
 - **Routing** — `jev_choice` over `{billing, technical, sales, spam}`.
-- **Guardrails** — before a risky `bash`/`edit`, `jev_noul` "Is this destructive or irreversible?"
 - **Review verdicts** — `jev_choice` `{approve, request_changes, block}` + confidence.
 - **Triage** — `jev_ask` with route (choice) + urgent (noul) + severity (score) in one call.
 
@@ -56,7 +66,10 @@ Thresholds: choice/noul 0.75, score 0.65.
 - Cases where the user explicitly wants prose.
 - Passing secrets or unrelated private data as `state`.
 
-## Verify wiring
+## Verify wiring and review decisions
 
-Run `jev_doctor` to confirm the backend (hosted Jev vs `mock`). On `mock` the
-numbers are deterministic placeholders — fine for CI, not for real decisions.
+- `jev_doctor` confirms the backend (native OpenCode decisions / custom / mock)
+  and reports whether the guard and routing engines are on. On `mock` the
+  numbers are deterministic placeholders — fine for CI, not for real decisions.
+- `jev_audit` replays recent engine decisions (guard verdicts, routing, tools)
+  with confidences and gated actions — use it to review what was auto-allowed.

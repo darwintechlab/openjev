@@ -7,7 +7,7 @@
 
 import { loadDotEnv } from "./dotenv.js";
 
-export type Backend = "typesafe" | "openrouter" | "gateway" | "custom" | "mock" | "openjev-local";
+export type Backend = "typesafe" | "openrouter" | "gateway" | "console" | "custom" | "mock" | "openjev-local";
 
 export type ChoiceQuestion = {
   type: "choice";
@@ -86,6 +86,8 @@ const BACKEND_URLS: Record<Exclude<Backend, "mock" | "openjev-local" | "custom">
   typesafe: "https://api.typesafe.ai/v1/systemone",
   openrouter: "https://openrouter.ai/api/v1/systemone",
   gateway: "https://ai-gateway.vercel.sh/v1/systemone",
+  /** OpenCode Console hosts the same System One API (jev-1.13/1.14, decision variants). */
+  console: "https://opencode.ai/inference/systemone/v1/systemone",
 };
 
 export function resolveBackend(opts: ClientOptions = {}): {
@@ -96,12 +98,19 @@ export function resolveBackend(opts: ClientOptions = {}): {
 } {
   loadDotEnv();
   const model = (opts.model ?? env("JEV_MODEL") ?? DEFAULT_MODEL).trim() || DEFAULT_MODEL;
+  // Console hosts jev-1.13/1.14, not the "jev-latest" alias
+  const consoleModel = model === DEFAULT_MODEL ? "jev-1.14" : model;
 
   // Explicit backend wins — honour baseURL/apiKey overrides per backend type
   const explicit = (opts.backend ?? (env("JEV_BACKEND") as Backend | undefined))?.trim() as Backend | undefined;
   if (explicit) {
     const baseURL = resolveBaseURL(explicit, opts.baseURL);
-    return { backend: explicit, apiKey: opts.apiKey ?? resolveKeyForBackend(explicit), baseURL, model };
+    return {
+      backend: explicit,
+      apiKey: opts.apiKey ?? resolveKeyForBackend(explicit),
+      baseURL,
+      model: explicit === "console" ? consoleModel : model,
+    };
   }
 
   // Auto-detect: prefer real backends if keys present, else mock
@@ -113,6 +122,9 @@ export function resolveBackend(opts: ClientOptions = {}): {
   }
   if (env("AI_GATEWAY_API_KEY")) {
     return { backend: "gateway", apiKey: env("AI_GATEWAY_API_KEY"), baseURL: opts.baseURL ?? BACKEND_URLS.gateway, model };
+  }
+  if (env("OPENCODE_API_KEY")) {
+    return { backend: "console", apiKey: env("OPENCODE_API_KEY"), baseURL: opts.baseURL ?? BACKEND_URLS.console, model: consoleModel };
   }
   if (env("JEV_BASE_URL")) {
     return {
@@ -142,6 +154,8 @@ function resolveKeyForBackend(backend: Backend): string | undefined {
       return env("OPENROUTER_API_KEY");
     case "gateway":
       return env("AI_GATEWAY_API_KEY");
+    case "console":
+      return env("OPENCODE_API_KEY");
     case "custom":
       return env("JEV_API_KEY") ?? env("TYPESAFE_API_KEY");
     default:

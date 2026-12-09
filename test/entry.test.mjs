@@ -4,35 +4,25 @@ import assert from "node:assert/strict";
 process.env.JEV_BACKEND = "mock";
 delete process.env.TYPESAFE_API_KEY;
 
-describe("package entry (opencode loader contract)", () => {
-  it("default-exports a { id, server } module", async () => {
+describe("package entry (OpenCode V2 loader contract)", () => {
+  it("default-exports a Plugin.define { id, setup }", async () => {
     const mod = await import("../dist/index.js");
     const entry = mod.default;
     assert.equal(typeof entry, "object");
     assert.ok(entry && !Array.isArray(entry));
-    assert.equal(typeof entry.server, "function");
-    assert.equal(typeof entry.id, "string");
-    assert.equal(entry.id.length > 0, true);
+    assert.equal(entry.id, "openjev");
+    assert.equal(typeof entry.setup, "function");
   });
 
-  it("keeps named plugin exports and helpers", async () => {
+  it("keeps the public SDK exports", async () => {
     const mod = await import("../dist/index.js");
-    assert.equal(typeof mod.OpenJevPlugin, "function");
-    assert.equal(typeof mod.OpenJev, "function");
-    assert.equal(typeof mod.Jev, "function");
-    assert.equal(typeof mod.decide, "function");
-  });
-
-  it("exposes a server() that returns tools (v2 detect path)", async () => {
-    const { default: entry } = await import("../dist/index.js");
-    const fakeClient = { app: { log: async () => {} } };
-    const hooks = await entry.server({
-      client: fakeClient,
-      project: {},
-      directory: process.cwd(),
-      worktree: process.cwd(),
-      $: null,
-    });
-    assert.deepEqual(Object.keys(hooks.tool).sort(), ["jev_ask", "jev_choice", "jev_doctor", "jev_noul", "jev_score"]);
+    assert.equal(typeof mod.OpenJevPlugin, "object");
+    assert.equal(typeof mod.createDecider, "function");
+    assert.equal(typeof mod.decideSystemOne, "function");
+    assert.equal(typeof mod.guardPolicy, "function");
+    assert.equal(typeof mod.routingPolicy, "function");
+    assert.equal(typeof mod.parseOptions, "function");
+    assert.equal(typeof mod.createAuditSink, "function");
+    assert.equal(typeof mod.GUARD_QUESTIONS, "object");
   });
 });

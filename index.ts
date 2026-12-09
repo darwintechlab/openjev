@@ -1,14 +1,29 @@
-import { OpenJevPlugin } from "./src/plugin.js";
+/**
+ * opencode-openjev — decision engine for OpenCode V2.
+ *
+ * Entry point. The default export is the V2 plugin definition
+ * (`Plugin.define({ id, setup })`) — OpenCode reads `id` and `setup`
+ * from it. Named exports are the public SDK surface for direct use.
+ */
 
 export { OpenJevPlugin, OpenJev, Jev } from "./src/plugin.js";
-export * from "./src/client.js";
+export type { BackendRequest, BackendMode, Decider, DeciderConfig, NativeDecisionInput } from "./src/decide.js";
+export { createDecider, resolveDeciderConfig, toNativeQuestions, fromNativeAnswers, withTimeout, clipState, noulConfidence } from "./src/decide.js";
+export type { Questions, Question, ChoiceQuestion, NoulQuestion, ScoreQuestion, Answer, ChoiceAnswer, NoulAnswer, ScoreAnswer, JevResponse } from "./src/client.js";
+export { decide as decideSystemOne, resolveBackend, mockAnswer, validateQuestions, resolveAuth } from "./src/client.js";
+export type { GuardConfig, GuardPolicyResult, GuardEvent, Effect } from "./src/guard.js";
+export { DEFAULT_GUARD, GUARD_QUESTIONS, guardPolicy, registerGuard, looksRiskyCommand, looksSensitivePath, worthEvaluating } from "./src/guard.js";
+export type { RoutingConfig, RoutingEvent, RouteTarget } from "./src/routing.js";
+export { DEFAULT_ROUTING, ROUTING_QUESTIONS, routingPolicy, registerRouting } from "./src/routing.js";
+export { DEFAULT_THRESHOLDS, gateChoice, gateNoul, gateScore, gateGuardrail, gateGuardrailFlags, gateAnswer } from "./src/gate.js";
+export { toAuditEntry, auditLogLine, createAuditSink } from "./src/audit.js";
+export type { AuditEntry, AuditSink } from "./src/audit.js";
+export { parseOptions } from "./src/options.js";
+export type { OpenJevPluginOptions, ResolvedOptions } from "./src/options.js";
+export { extractLastUserText, lastUserText } from "./src/harness.js";
 export { loadDotEnv, dotEnvPaths, type DotEnvResult } from "./src/dotenv.js";
+export { smartTruncate, lintChoiceCriteria, lintScoreLevels } from "./src/state.js";
 
-/**
- * opencode >=1.18 reads a plugin package's default export. It accepts either a
- * bare plugin function (legacy) or a `{ id, server }` module (v2). We use the
- * module form because this package also exports helpers/constants, and the
- * legacy loader iterates every export and throws "Plugin export is not a
- * function" as soon as it hits a non-function value.
- */
-export default { id: "openjev", server: OpenJevPlugin };
+import { OpenJevPlugin } from "./src/plugin.js";
+
+export default OpenJevPlugin;

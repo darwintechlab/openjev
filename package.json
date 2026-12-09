@@ -1,7 +1,7 @@
 {
   "name": "opencode-openjev",
-  "version": "0.1.2",
-  "description": "Typed decisions for the Opencode harness via Jev (System One) or OpenJev equivalent — Choice/Noul/Score with calibrated probabilities, no text generation",
+  "version": "1.0.0",
+  "description": "Decision engine for OpenCode — harness-integrated, calibrated decisions via Jev (System One). Wires permission.evaluate guardrails and model-tier routing to a decision model, plus jev_* typed-decision tools. No text generation, no parsing.",
   "keywords": [
     "opencode",
     "opencode-plugin",
@@ -9,6 +9,7 @@
     "typesafe",
     "system-one",
     "openjev",
+    "decision-engine",
     "typed-decisions",
     "structured-output"
   ],
@@ -42,17 +43,15 @@
     "build": "tsc",
     "dev": "tsc --watch",
     "typecheck": "tsc --noEmit",
+    "pretest": "npm run build",
     "test": "node --test test/**/*.test.mjs",
     "test:mock": "JEV_BACKEND=mock node --test test/**/*.test.mjs",
     "bench:eval": "node bench/eval.mjs",
     "prepublishOnly": "npm run typecheck && npm run build && npm test",
     "lint": "tsc --noEmit"
   },
-  "peerDependencies": {
-    "@opencode-ai/plugin": ">=1.0.0"
-  },
   "dependencies": {
-    "@opencode-ai/plugin": "^1.0.4"
+    "@opencode/plugin": "^2.4.5"
   },
   "devDependencies": {
     "typescript": "^5.6.0",

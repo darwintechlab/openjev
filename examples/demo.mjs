@@ -1,8 +1,21 @@
 #!/usr/bin/env node
-// Demo without needing an LLM — uses JEV_BACKEND=mock
-import { decide } from "../dist/src/client.js";
+// Demo without needing an LLM.
+//   - no keys            -> JEV_BACKEND=mock (deterministic placeholders)
+//   - OPENCODE_API_KEY   -> Console System One (jev-1.14)
+//   - TYPESAFE_API_KEY   -> hosted Jev
+import { decide, resolveBackend } from "../dist/src/client.js";
 
-process.env.JEV_BACKEND = process.env.JEV_BACKEND ?? "mock";
+process.env.JEV_BACKEND =
+  process.env.JEV_BACKEND ??
+  (process.env.OPENCODE_API_KEY
+    ? "console"
+    : process.env.TYPESAFE_API_KEY
+      ? "typesafe"
+      : process.env.OPENROUTER_API_KEY
+        ? "openrouter"
+        : "mock");
+
+console.log(`backend: ${resolveBackend().backend} (${resolveBackend().model})\n`);
 
 const state = "Help! My payouts have been failing for 3 days. Order #48281 hasn't cleared.";
 
