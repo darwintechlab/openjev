@@ -10,7 +10,7 @@ import type { Decider } from "./decide.js";
 import { withTimeout } from "./decide.js";
 import type { NoulAnswer, Questions } from "./client.js";
 import { toAuditEntry, type AuditSink } from "./audit.js";
-import { lastUserText, type SessionReader } from "./harness.js";
+import { extractLastUserText, type SessionReader } from "./harness.js";
 
 export interface RoutingConfig {
   enabled: boolean;
@@ -70,15 +70,79 @@ export interface RoutingHost {
   } & SessionReader;
 }
 
+const MAX_TURN_CACHE = 200;
+
+interface UserTurn {
+  text: string;
+  turnKey: string;
+}
+
+function unwrapMessages(res: unknown): unknown[] {
+  if (Array.isArray(res)) return res;
+  if (!res || typeof res !== "object") return [];
+  const obj = res as { data?: unknown; messages?: unknown };
+  if (Array.isArray(obj.messages)) return obj.messages;
+  if (Array.isArray(obj.data)) return obj.data;
+  if (obj.data && typeof obj.data === "object" && Array.isArray((obj.data as { messages?: unknown }).messages)) {
+    return (obj.data as { messages: unknown[] }).messages;
+  }
+  return [];
+}
+
+async function readLastUserTurn(session: SessionReader, sessionID: string): Promise<UserTurn | undefined> {
+  const res = await session.context({ sessionID }).catch(() => undefined);
+  const messages = unwrapMessages(res);
+
+  let lastText: string | undefined;
+  let lastId: string | undefined;
+  let userCount = 0;
+
+  for (const m of messages) {
+    if (!m || typeof m !== "object") continue;
+    const text = extractLastUserText([m]);
+    if (!text) continue;
+    userCount += 1;
+    lastText = text;
+    const rec = m as { id?: unknown; info?: { id?: unknown } };
+    lastId =
+      typeof rec.id === "string" && rec.id
+        ? rec.id
+        : typeof rec.info?.id === "string" && rec.info.id
+          ? rec.info.id
+          : undefined;
+  }
+
+  if (!lastText || !lastText.trim()) return undefined;
+  const request = lastText.slice(0, 8000);
+  const turnKey = lastId ? `id:${lastId}:${request}` : `turn:${userCount}:${request}`;
+  return { text: request, turnKey };
+}
+
+function applyRoute(event: RoutingEvent, target: RouteTarget, cfg: RoutingConfig): string {
+  const modelId = target === "fast" ? cfg.fast : cfg.capable;
+  event.model = { ...event.model, id: modelId };
+  return modelId;
+}
+
 export async function registerRouting(host: RoutingHost, decider: Decider, cfg: RoutingConfig, audit: AuditSink) {
+  const turnCache = new Map<string, { turnKey: string; target: RouteTarget | null }>();
+
   return host.session.hook("experimental.model.resolve", async (event) => {
     if (event.kind !== "primary") return;
     if (event.model.id !== cfg.default) return; // respect explicit non-default picks
 
-    const text = await lastUserText(host.session, event.sessionID).catch(() => undefined);
-    if (!text || !text.trim()) return;
+    const turn = await readLastUserTurn(host.session, event.sessionID);
+    if (!turn) return;
 
-    const state = { request: text.slice(0, 8000) };
+    const cached = turnCache.get(event.sessionID);
+    if (cached && cached.turnKey === turn.turnKey) {
+      turnCache.delete(event.sessionID);
+      turnCache.set(event.sessionID, cached);
+      if (cached.target) applyRoute(event, cached.target, cfg);
+      return;
+    }
+
+    const state = { request: turn.text };
     const t0 = Date.now();
     let p: number;
     try {
@@ -91,10 +155,15 @@ export async function registerRouting(host: RoutingHost, decider: Decider, cfg: 
     if (typeof p !== "number") return;
 
     const target = routingPolicy(p, cfg);
+    turnCache.delete(event.sessionID);
+    if (turnCache.size >= MAX_TURN_CACHE) {
+      const oldest = turnCache.keys().next().value;
+      if (oldest !== undefined) turnCache.delete(oldest);
+    }
+    turnCache.set(event.sessionID, { turnKey: turn.turnKey, target });
     if (!target) return;
 
-    const modelId = target === "fast" ? cfg.fast : cfg.capable;
-    event.model = { ...event.model, id: modelId };
+    const modelId = applyRoute(event, target, cfg);
     await audit.record(
       toAuditEntry({
         tool: `route:${target}`,
